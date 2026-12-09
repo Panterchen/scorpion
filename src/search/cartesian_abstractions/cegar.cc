@@ -25,6 +25,7 @@ CEGAR::CEGAR(
     const shared_ptr<RegressionStrategy> &regression_strategy,
     int max_states, int max_transitions,    
     double max_time, bool verify_transitions_debug,
+    bool prune_non_induced_transitions,
     PickFlawedAbstractState pick_flawed_abstract_state,
     PickSplit pick_split, PickSplit tiebreak_split,
     int max_concrete_states_per_abstract_state, int max_state_expansions,
@@ -42,7 +43,9 @@ CEGAR::CEGAR(
               ? max_transitions
               : INF),
       pick_flawed_abstract_state(pick_flawed_abstract_state),
-      prune_non_induced_transitions(extension_strategy->supports_precise_checks()),
+      prune_non_induced_transitions(prune_non_induced_transitions),
+    //prune_non_induced_transitions(extension_strategy->supports_precise_checks()),
+
       goal_processing(goal_processing),
       variable_dependencies(make_shared<const VariableDependencies>(task_proxy)),
       transition_rewirer(

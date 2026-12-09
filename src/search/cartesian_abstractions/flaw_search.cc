@@ -248,111 +248,151 @@ static vector<int> get_unaffected_variables(
     return unaffected_vars;
 }
 
-bool FlawSearch::add_candidates_for_basic_targets(
-    const std::vector<AxiomSplitTarget> &targets, int count,
-    const AbstractState &abs_state, std::vector<std::vector<Split>> &splits,
-    const AbstractState &target_abs_state) const {
-    /* If a split cannot be found on a derived variable, we try to split on
-     * a basic variable it depends on.
-     * targets contains the list of basic variable facts that trigger the
-     * relevant derived variable value
-     * force is true, if we want to split s.t. we force the triggering of
-     * the axiom after the split
-     * force is false, if we want to split s.t. the axiom does not trigger
-     * after the split
-     */
-    bool found_split = false;
-    for (const AxiomSplitTarget &target : targets) {
-        int bv = target.fact.var;
-        if (log.is_at_least_debug()) {
-            log << "  candidate target: var=" << bv << " value=" << target.fact.value
-         << " abs_state.contains=" << abs_state.contains(bv, target.fact.value)
-         << " count(bv)=" << abs_state.get_cartesian_set().count(bv) << endl;
-        }
-        if (!abs_state.contains(bv, target.fact.value)) {
-            // we cannot split on the target pair, if the abstract state
-            // does not contain it.
-            continue;
-        }
-        if (target.force) {
-            int other = -1;
-            bool used_target_aligned = false;
-            for (int val = 0; val < domain_sizes[bv]; ++val) {
-                // Try finding a value allowed in both abs and target_abs
-                if (val != target.fact.value && abs_state.contains(bv, val)
-                    && target_abs_state.contains(bv, val)) {
-                    // we terminate as soon as we find any value other than the
-                    // target in abs_state and target_abs_state (split possible)
-                    other = val;
-                    used_target_aligned = true;
-                    break;
-                    }
-            }
-            if (other == -1) {
-                for (int val = 0; val < domain_sizes[bv]; ++val) {
-                    // Fallback: any target independent value
-                    if (val != target.fact.value && abs_state.contains(bv, val)) {
-                        // we terminate as soon as we find any value other than the
-                        // target in abs_state (split possible)
-                        other = val;
-                        break;
-                    }
-                }
-            }
-            if (other == -1) continue;
-            if (log.is_at_least_debug()) {
-                log << "  force-split bv=" << bv << " other=" << other
-                    << " target_aligned=" << used_target_aligned << endl;
-            }
-            add_split(splits, Split(abs_state.get_id(), bv, other,
-                {target.fact.value}, count));
-        } else {
-            vector<int> wanted;
-            bool used_target_aligned = false;
-            for (int val = 0; val < domain_sizes[bv]; ++val) {
-                if (val != target.fact.value && abs_state.contains(bv, val)
-                    && target_abs_state.contains(bv, val)) {
-                    used_target_aligned = true;
-                    wanted.push_back(val);
-                    }
-            }
-            if (wanted.empty()) {
-                for (int val = 0; val < domain_sizes[bv]; ++val) {
-                    if (val != target.fact.value && abs_state.contains(bv, val)) {
-                        wanted.push_back(val);
-                    }
-                }
-            }
-            if (wanted.empty()) continue;
-            if (log.is_at_least_debug()) {
-                log << "  force-split bv=" << bv << " wanted=" << wanted
-                    << " target_aligned=" << used_target_aligned << endl;
-            }
-            add_split(splits, Split(abs_state.get_id(), bv, target.fact.value,
-                move(wanted), count));
-        }
-        found_split = true;
-    }
-    return found_split;
-}
+// bool FlawSearch::add_candidates_for_basic_targets(
+//     const std::vector<AxiomSplitTarget> &targets, int count,
+//     const AbstractState &abs_state, std::vector<std::vector<Split>> &splits,
+//     const AbstractState &target_abs_state) const {
+//     /* If a split cannot be found on a derived variable, we try to split on
+//      * a basic variable it depends on.
+//      * targets contains the list of basic variable facts that trigger the
+//      * relevant derived variable value
+//      * force is true, if we want to split s.t. we force the triggering of
+//      * the axiom after the split
+//      * force is false, if we want to split s.t. the axiom does not trigger
+//      * after the split
+//      */
+//     bool found_split = false;
+//     for (const AxiomSplitTarget &target : targets) {
+//         int bv = target.fact.var;
+//         if (log.is_at_least_debug()) {
+//             log << "  candidate target: var=" << bv << " value=" << target.fact.value
+//          << " abs_state.contains=" << abs_state.contains(bv, target.fact.value)
+//          << " count(bv)=" << abs_state.get_cartesian_set().count(bv) << endl;
+//         }
+//         if (!abs_state.contains(bv, target.fact.value)) {
+//             // we cannot split on the target pair, if the abstract state
+//             // does not contain it.
+//             continue;
+//         }
+//         if (target.force) {
+//             int other = -1;
+//             bool used_target_aligned = false;
+//             for (int val = 0; val < domain_sizes[bv]; ++val) {
+//                 // Try finding a value allowed in both abs and target_abs
+//                 if (val != target.fact.value && abs_state.contains(bv, val)
+//                     && target_abs_state.contains(bv, val)) {
+//                     // we terminate as soon as we find any value other than the
+//                     // target in abs_state and target_abs_state (split possible)
+//                     other = val;
+//                     used_target_aligned = true;
+//                     break;
+//                     }
+//             }
+//             if (other == -1) {
+//                 for (int val = 0; val < domain_sizes[bv]; ++val) {
+//                     // Fallback: any target independent value
+//                     if (val != target.fact.value && abs_state.contains(bv, val)) {
+//                         // we terminate as soon as we find any value other than the
+//                         // target in abs_state (split possible)
+//                         other = val;
+//                         break;
+//                     }
+//                 }
+//             }
+//             if (other == -1) continue;
+//             if (log.is_at_least_debug()) {
+//                 log << "  force-split bv=" << bv << " other=" << other
+//                     << " target_aligned=" << used_target_aligned << endl;
+//             }
+//             add_split(splits, Split(abs_state.get_id(), bv, other,
+//                 {target.fact.value}, count));
+//         } else {
+//             vector<int> wanted;
+//             bool used_target_aligned = false;
+//             for (int val = 0; val < domain_sizes[bv]; ++val) {
+//                 if (val != target.fact.value && abs_state.contains(bv, val)
+//                     && target_abs_state.contains(bv, val)) {
+//                     used_target_aligned = true;
+//                     wanted.push_back(val);
+//                     }
+//             }
+//             if (wanted.empty()) {
+//                 for (int val = 0; val < domain_sizes[bv]; ++val) {
+//                     if (val != target.fact.value && abs_state.contains(bv, val)) {
+//                         wanted.push_back(val);
+//                     }
+//                 }
+//             }
+//             if (wanted.empty()) continue;
+//             if (log.is_at_least_debug()) {
+//                 log << "  force-split bv=" << bv << " wanted=" << wanted
+//                     << " target_aligned=" << used_target_aligned << endl;
+//             }
+//             add_split(splits, Split(abs_state.get_id(), bv, target.fact.value,
+//                 move(wanted), count));
+//         }
+//         found_split = true;
+//     }
+//     return found_split;
+// }
+//
+// void FlawSearch::add_axiom_fallback_candidates(
+//     const AbstractState &abs_state, const AbstractState &target_abs_state,
+//     int var, int bad_value, int count,
+//     std::vector<std::vector<Split>> &splits) const {
+//     if (log.is_at_least_debug()) {
+//         log << "try splitting on basic targets for pair " << var << "=" << bad_value << endl;
+//     }
+//     bool found_split = add_candidates_for_basic_targets( //TODO: rename targets in this context...
+//         variable_dependencies->get_basic_targets(var, bad_value, false), count,
+//         abs_state, splits, target_abs_state);
+//     if (log.is_at_least_debug()) log << "split successful ? " << found_split << endl;
+// }
 
-void FlawSearch::add_axiom_fallback_candidates(
-    const AbstractState &abs_state, const AbstractState &target_abs_state,
-    int var, int bad_value, int count,
-    std::vector<std::vector<Split>> &splits) const {
-    if (log.is_at_least_debug()) {
-        log << "try splitting on basic targets for pair " << var << "=" << bad_value << endl;
+bool FlawSearch::add_basic_dependency_splits(
+    const AbstractState &abs_state, const State &s,
+    const vector<int> &derived_vars, vector<vector<Split>> &splits) const {
+    /*
+      Fallback for a deviation flaw <s, a \ c'> if s is in c.
+      I_B = union of bcoi(v) over the deviating derived variables v, without
+      the variables fixed in a (|a[bv]| = 1). For each bv in I_B we split a
+      into {s[bv]} (the child c' containing s) and a[bv] \ {s[bv]}.
+      Returns false if I_B is empty.
+    */
+    vector<int> candidates;
+    for (int v : derived_vars) {
+        for (int bv : variable_dependencies->get_basic_dependencies(v)) {
+            if (abs_state.get_cartesian_set().count(bv) > 1) {
+                candidates.push_back(bv);
+            }
+        }
     }
-    bool found_split = add_candidates_for_basic_targets( //TODO: rename targets in this context...
-        variable_dependencies->get_basic_targets(var, bad_value, false), count,
-        abs_state, splits, target_abs_state);
-    if (log.is_at_least_debug()) log << "split successful ? " << found_split << endl;
+    sort(candidates.begin(), candidates.end());
+    candidates.erase(unique(candidates.begin(), candidates.end()), candidates.end());
+    if (candidates.empty()) {
+        return false;
+    }
+    for (int bv : candidates) {
+        int value = s[bv].get_value();
+        assert(abs_state.contains(bv, value));
+        vector<int> wanted;
+        for (int val = 0; val < domain_sizes[bv]; ++val) {
+            if (val != value && abs_state.contains(bv, val)) {
+                wanted.push_back(val);
+            }
+        }
+        assert(!wanted.empty());
+        add_split(splits, Split(abs_state.get_id(), bv, value, move(wanted), 1));
+    }
+    return true;
 }
 
 void FlawSearch::get_deviation_splits(
     const AbstractState &abs_state, const CompactFactMap &fact_count,
     const AbstractState &target_abs_state, int op_id,
-    vector<vector<Split>> &splits) const {
+    const vector<int> &unaffected_variables,
+    const vector<DeviatingState> &deviating_states,
+    vector<vector<Split>> &splits, bool &prune_transition) const {
     /*
       For each fact in the concrete state that is not contained in the
       target abstract state, loop over all values in the domain of the
@@ -374,7 +414,23 @@ void FlawSearch::get_deviation_splits(
       pre(o)[v] defined: no split possible since o is applicable in s.
       else: regr(t, o)[v] is approximated as the entire domain of v, so
       wanted = intersect(a[v], domain(v)) = a[v]
+
+       deviating_states is empty iff the task has no derived variables.
+       For each deviating state s with s in c = a ∩ regr(b, o) (no regular
+       split separates s from c) we use an alternative method:
+       I_B is the set of all basic dependencies for any deviating derived
+       variable. We split on a basic variable in I_B, or, if I_B is empty,
+       mark the transition for pruning.
     */
+    assert(task_properties::has_axioms(task_proxy) == !deviating_states.empty());
+    const bool has_derived = !deviating_states.empty();
+
+    // wanted values of derived variables for which a direct split was added
+    vector<vector<int>> direct_wanted;
+    if (has_derived) {
+        direct_wanted.resize(domain_sizes.size());
+    }
+
     for (auto &[fact, count] : fact_count) {
         assert(count > 0);
         int var = fact.var;
@@ -398,31 +454,78 @@ void FlawSearch::get_deviation_splits(
             continue;
         }
         // Case B: variable is derived
-        bool found_split_on_var = false;
-        if (log.is_at_least_debug()) {
-            log << "direct split attempt on derived var=" << var << endl;
-            log << "var domain size in abs_state: " << abs_state.get_cartesian_set().count(var);
-            log << ", wanted="
-                << regression_strategy_instance->get_wanted_values(abs_state, target_abs_state, var, op_id) << endl;
-        }
         if (abs_state.get_cartesian_set().count(var) > 1) {
-            // we ignore variables with |a[var]| = 1 -> unsplittable
-            vector<int> wanted = regression_strategy_instance->get_wanted_values(abs_state, target_abs_state, var, op_id);
-            if (!wanted.empty() && wanted.size() < static_cast<size_t>(abs_state.get_cartesian_set().count(var))) {
-                /* We can only split on a derived variable if the wanted vector
-                 * is non-empty and if the wanted vector is strictly smaller
-                 * than the current variable domain in a */
+            vector<int> wanted = regression_strategy_instance->get_wanted_values(
+                abs_state, target_abs_state, var, op_id);
+            if (!wanted.empty() &&
+                wanted.size() < static_cast<size_t>(abs_state.get_cartesian_set().count(var))) {
+                direct_wanted[var] = wanted;   // Kopie vor dem move
                 add_split(splits, Split(abs_state.get_id(), var, fact.value,
                                         move(wanted), count));
-                found_split_on_var = true;
             }
         }
-        if (!found_split_on_var) {
-            if (log.is_at_least_debug()) log << "direct split unsuccessful, attempt fallback onto base variables" << endl;
-            add_axiom_fallback_candidates(
-                abs_state, target_abs_state, var, fact.value, count, splits);
+        // bool found_split_on_var = false;
+        // if (log.is_at_least_debug()) {
+        //     log << "direct split attempt on derived var=" << var << endl;
+        //     log << "var domain size in abs_state: " << abs_state.get_cartesian_set().count(var);
+        //     log << ", wanted="
+        //         << regression_strategy_instance->get_wanted_values(abs_state, target_abs_state, var, op_id) << endl;
+        // }
+        // if (abs_state.get_cartesian_set().count(var) > 1) {
+        //     // we ignore variables with |a[var]| = 1 -> unsplittable
+        //     vector<int> wanted = regression_strategy_instance->get_wanted_values(abs_state, target_abs_state, var, op_id);
+        //     if (!wanted.empty() && wanted.size() < static_cast<size_t>(abs_state.get_cartesian_set().count(var))) {
+        //         /* We can only split on a derived variable if the wanted vector
+        //          * is non-empty and if the wanted vector is strictly smaller
+        //          * than the current variable domain in a */
+        //         add_split(splits, Split(abs_state.get_id(), var, fact.value,
+        //                                 move(wanted), count));
+        //         found_split_on_var = true;
+        //     }
+        // }
+        // if (!found_split_on_var) {
+        //     if (log.is_at_least_debug()) log << "direct split unsuccessful, attempt fallback onto base variables" << endl;
+        //     add_axiom_fallback_candidates(
+        //         abs_state, target_abs_state, var, fact.value, count, splits);
+        // }
+    }
+
+    if (!has_derived) {
+        return;
+    }
+
+    // construct splits for derived variables where standard split was not possible
+    vector<int> derived_vars;
+    for (VariableProxy v : task_proxy.get_variables()) {
+        if (v.is_derived()) derived_vars.push_back(v.get_id());
+    }
+
+    for (const DeviatingState &dev : deviating_states) {
+        const State &s = dev.state;
+
+        // Regular split on an unaffected basic variable => s not in c
+        bool outside_c = any_of(
+            unaffected_variables.begin(), unaffected_variables.end(),
+            [&](int var) { return !target_abs_state.contains(var, s[var].get_value()); });
+
+        vector<int> deviating_derived;   // V_D
+        for (int v : derived_vars) {
+            if (target_abs_state.contains(v, dev.succ_state[v].get_value())) continue;
+            deviating_derived.push_back(v);
+            const vector<int> &w = direct_wanted[v];
+            if (!w.empty() && find(w.begin(), w.end(), s[v].get_value()) == w.end()) {
+                outside_c = true;   // direct split separates s from wanted
+            }
+        }
+        if (outside_c) continue;
+
+        assert(!deviating_derived.empty());
+        if (!add_basic_dependency_splits(abs_state, s, deviating_derived, splits)) {
+            prune_transition = true;   // I_B is empty
         }
     }
+
+
 }
 
 void FlawSearch::get_goal_splits(
@@ -520,6 +623,9 @@ unique_ptr<Split> FlawSearch::create_split(
         }
     }
 
+    const bool has_derived = task_properties::has_axioms(task_proxy);
+    // transitions that maybe pruned at a later time
+    vector<StalledTransition> prunable_transitions;
     // (op, target) pairs with deviation flaw; cached if no split is found
     vector<StalledTransition> deviating_transitions;
     vector<State> states;
@@ -577,6 +683,7 @@ unique_ptr<Split> FlawSearch::create_split(
             get_unaffected_variables(op, task_proxy.get_variables());
 
         phmap::flat_hash_map<int, CompactFactMap> fact_count_by_target;
+        phmap::flat_hash_map<int, vector<DeviatingState>> deviating_states_by_target;
         for (size_t i = 0; i < states.size(); ++i) {
             if (!applicable[i]) {
                 continue;
@@ -624,6 +731,9 @@ unique_ptr<Split> FlawSearch::create_split(
                             ++fact_count[FactPair(var.get_id(), succ_state[var.get_id()].get_value())];
                         }
                     }
+                    if (has_derived) {
+                        deviating_states_by_target[target].push_back({state, succ_state});
+                    }
                 }
             }
         }
@@ -650,9 +760,17 @@ unique_ptr<Split> FlawSearch::create_split(
             regression_strategy_instance->prepare(
                 abstraction.get_state(target).get_cartesian_set(), op_id);
 
+            static const vector<DeviatingState> no_states;
+            auto states_it = deviating_states_by_target.find(target);
+            const vector<DeviatingState> &dev_states =
+                states_it != deviating_states_by_target.end() ? states_it->second : no_states;
+            bool prune = false;
             get_deviation_splits(
-                abstract_state, fact_count, abstraction.get_state(target),
-                op_id, splits);
+                abstract_state, fact_count, abstraction.get_state(target), op_id,
+                unaffected_variables, dev_states, splits, prune);
+            if (prune) {
+                prunable_transitions.push_back({abstract_state_id, op_id, target});
+            }
             if (log.is_at_least_debug()) log << "--- finished deviation splitting ---" << endl;
         }
     }
@@ -667,11 +785,14 @@ unique_ptr<Split> FlawSearch::create_split(
     compute_splits_timer.stop();
 
     // TODO: can goal flaws lead to stalls -> theoretically not
-
+    assert(num_splits > 0 || deviating_transitions.empty() || !prunable_transitions.empty());
     if (num_splits == 0) {
+        // stalled_transitions.insert(
+        //     stalled_transitions.end(), deviating_transitions.begin(),
+        //     deviating_transitions.end());
         stalled_transitions.insert(
-            stalled_transitions.end(), deviating_transitions.begin(),
-            deviating_transitions.end());
+            stalled_transitions.end(), prunable_transitions.begin(),
+            prunable_transitions.end());
         return  nullptr;
     }
 

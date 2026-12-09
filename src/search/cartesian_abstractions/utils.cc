@@ -533,6 +533,10 @@ void add_common_cegar_options(plugins::Feature &feature) {
         "via the inefficient pseudocode algorithm from the original CEGAR paper. Only use for "
         "debugging.",
         "false");
+    feature.add_option<bool>(
+        "prune_non_induced_transitions",
+        "prune non-induced transitions when refinement via splitting stalls.",
+        "true");
 
     add_goal_processing_option(feature);
     add_transition_representation_option(feature);

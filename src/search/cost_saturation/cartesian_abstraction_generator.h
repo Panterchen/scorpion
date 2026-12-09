@@ -35,6 +35,7 @@ class CartesianAbstractionGenerator : public AbstractionGenerator {
     const int max_transitions;
     const double max_time;
     const bool verify_transitions_debug;
+    const bool prune_non_induced_transitions;
     const cartesian_abstractions::TransitionRepresentation
         transition_representation;
     const cartesian_abstractions::GoalProcessing goal_processing;
@@ -66,6 +67,7 @@ public:
         const std::shared_ptr<cartesian_abstractions::RegressionStrategy> &regression_strategy,
         int max_states, int max_transitions, double max_time,
         bool verify_transitions_debug,
+        bool prune_non_induced_transitions,
         cartesian_abstractions::PickFlawedAbstractState
             pick_flawed_abstract_state,
         cartesian_abstractions::PickSplit pick_split,

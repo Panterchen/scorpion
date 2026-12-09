@@ -94,6 +94,7 @@ public:
         int max_states,
         int max_transitions, double max_time,
         bool verify_transitions_debug,
+        bool prune_non_induced_transitions,
         PickFlawedAbstractState pick_flawed_abstract_state,
         PickSplit pick_split, PickSplit tiebreak_split,
         int max_concrete_states_per_abstract_state, int max_state_expansions,

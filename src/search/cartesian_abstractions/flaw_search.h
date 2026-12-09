@@ -69,6 +69,11 @@ struct StalledTransition {
     int target_id;
 };
 
+struct DeviatingState {
+    State state;       // s
+    State succ_state;   // s' = s[o]
+};
+
 class FlawSearch {
     TaskProxy task_proxy;
     const bool retry_on_stall;
@@ -123,20 +128,27 @@ class FlawSearch {
     SearchStatus step();
     SearchStatus search_for_flaws(const utils::CountdownTimer &cegar_timer);
 
-    bool add_candidates_for_basic_targets(
-        const std::vector<AxiomSplitTarget> &targets, int count,
-        const AbstractState &abs_state, std::vector<std::vector<Split>> &splits,
-        const AbstractState &target_abs_state) const;
+    // bool add_candidates_for_basic_targets(
+    //     const std::vector<AxiomSplitTarget> &targets, int count,
+    //     const AbstractState &abs_state, std::vector<std::vector<Split>> &splits,
+    //     const AbstractState &target_abs_state) const;
+    //
+    // void add_axiom_fallback_candidates(
+    //     const AbstractState &abs_state, const AbstractState &target_abs_state,
+    //     int var, int bad_value, int count,
+    //     std::vector<std::vector<Split>> &splits) const;
 
-    void add_axiom_fallback_candidates(
-        const AbstractState &abs_state, const AbstractState &target_abs_state,
-        int var, int bad_value, int count,
+    bool add_basic_dependency_splits(
+        const AbstractState &abs_state, const State &s,
+        const std::vector<int> &derived_vars,
         std::vector<std::vector<Split>> &splits) const;
 
     void get_deviation_splits(
         const AbstractState &abs_state, const CompactFactMap &fact_count,
         const AbstractState &target_abs_state, int op_id,
-        std::vector<std::vector<Split>> &splits) const;
+        const std::vector<int> &unaffected_variables,
+        const std::vector<DeviatingState> &deviating_states,
+        std::vector<std::vector<Split>> &splits, bool &prune_transition) const;
 
     void get_goal_splits(
         const AbstractState &abs_state, const std::vector<State> &states,

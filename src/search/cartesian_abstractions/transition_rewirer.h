@@ -25,6 +25,7 @@ class TransitionRewirer {
     const VariablesProxy vars;
     const VariableHelper var_helper;
     std::unique_ptr<ExtensionStrategyInstance> extension_strategy_instance;
+    std::unique_ptr<ExtensionStrategyInstance> pruning_extension_strategy_instance;
 
     const std::vector<std::vector<FactPair>> preconditions_by_operator;
     const std::vector<std::vector<FactPair>> postconditions_by_operator;
@@ -76,7 +77,8 @@ class TransitionRewirer {
         bool added_v2_v1, std::pair<bool, bool> cons) const;
 
 public:
-    explicit TransitionRewirer(const TaskProxy &task, const std::shared_ptr<ExtensionStrategy> &extension_strategy,
+    explicit TransitionRewirer(const TaskProxy &task,
+        const std::shared_ptr<ExtensionStrategy> &extension_strategy,
         const std::shared_ptr<const VariableDependencies> &variable_dependencies,
         bool verify_transitions_debug);
 

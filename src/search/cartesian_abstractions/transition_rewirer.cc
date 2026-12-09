@@ -1,8 +1,9 @@
 #include "transition_rewirer.h"
 
 #include "abstract_state.h"
-#include "transition.h"
 #include "extension_strategy.h"
+#include "extension_strategy_coi.h"
+#include "transition.h"
 #include "utils.h"
 
 #include "../task_utils/task_properties.h"
@@ -49,6 +50,7 @@ TransitionRewirer::TransitionRewirer(const TaskProxy &task,
     bool verify_transitions_debug)
     : vars(task.get_variables()), var_helper(vars),
     extension_strategy_instance(extension_strategy->create(task)),
+    pruning_extension_strategy_instance(make_unique<ExtensionStrategyCoiInstance>(task)),
     preconditions_by_operator(compute_preconditions_by_operator(task.get_operators())),
     postconditions_by_operator(compute_postconditions_by_operator(task.get_operators())),
     variable_dependencies(variable_dependencies),
@@ -919,12 +921,15 @@ bool TransitionRewirer::is_non_induced(
         Both tests are overapproximations, failing one proves that no state
         induces the transition
      */
+    //TODO: use a separate extension_strategy = pruning_extension_instance here
     if (!task_has_axioms) {
         return false;
     }
 
-    CartesianSet ext_src = extension_strategy_instance->get_precise_extension(
-        source.get_cartesian_set());
+    // CartesianSet ext_src = extension_strategy_instance->get_precise_extension(
+    //     source.get_cartesian_set());
+    CartesianSet ext_src = pruning_extension_strategy_instance->get_precise_extension(
+    source.get_cartesian_set());
     for (const FactPair &pre : preconditions_by_operator[op_id]) {
         if (vars[pre.var].is_derived() && !ext_src.test(pre.var, pre.value)) {
             return true;
@@ -934,7 +939,8 @@ bool TransitionRewirer::is_non_induced(
     CartesianSet updated = update_cartesian_set(source.get_cartesian_set(), op_id);
     // updated = intersect_cartesian_sets_on_basics(updated, target.get_cartesian_set());
     intersect_on_basics_inplace(updated, target.get_cartesian_set());
-    CartesianSet ext_post = extension_strategy_instance->get_precise_extension(updated);
+    // CartesianSet ext_post = extension_strategy_instance->get_precise_extension(updated);
+    CartesianSet ext_post = pruning_extension_strategy_instance->get_precise_extension(updated);
     for (VariableProxy var : vars) {
         if (var.is_derived() &&
             !ext_post.intersects(target.get_cartesian_set(), var.get_id())) {
