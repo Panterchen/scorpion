@@ -10,8 +10,9 @@ namespace cartesian_abstractions {
 
 ExtensionStrategyHybridInstance::ExtensionStrategyHybridInstance(
     unique_ptr<ExtensionStrategyInstance> fast,
-    unique_ptr<ExtensionStrategyInstance> precise)
-    : fast(move(fast)), precise(move(precise)) {
+    unique_ptr<ExtensionStrategyInstance> precise,
+    bool combined)
+    : fast(move(fast)), precise(move(precise)), combined(combined) {
 }
 
 CartesianSet ExtensionStrategyHybridInstance::get_extension(
@@ -26,11 +27,27 @@ int ExtensionStrategyHybridInstance::get_extension_value(
 
 CartesianSet ExtensionStrategyHybridInstance::get_precise_extension(
     const CartesianSet &a) {
-    return precise->get_extension(a);
+    if (!combined) {
+        return precise->get_extension(a);
+    }
+    CartesianSet result = fast->get_extension(a);
+    CartesianSet other = precise->get_extension(a);
+    for (int var = 0; var < result.get_num_variables(); ++var) {
+        result.intersect_var(other, var);
+    }
+    return result;
 }
 
 int ExtensionStrategyHybridInstance::get_precise_extension_value(
     const CartesianSet &a, int var) {
+    if (!combined) {
+        return precise->get_extension_value(a, var);
+    }
+    // The intersection fixes var to a value if either extension does.
+    int value = fast->get_extension_value(a, var);
+    if (value != UNDEFINED) {
+        return value;
+    }
     return precise->get_extension_value(a, var);
 }
 
@@ -38,14 +55,16 @@ int ExtensionStrategyHybridInstance::get_precise_extension_value(
 
 ExtensionStrategyHybrid::ExtensionStrategyHybrid(
     const shared_ptr<ExtensionStrategy> &fast,
-    const shared_ptr<ExtensionStrategy> &precise, utils::Verbosity verbosity)
-    : ExtensionStrategy(verbosity), fast(fast), precise(precise) {
+    const shared_ptr<ExtensionStrategy> &precise,
+    bool combined, utils::Verbosity verbosity)
+    : ExtensionStrategy(verbosity), fast(fast), precise(precise),
+      combined(combined) {
 }
 
 unique_ptr<ExtensionStrategyInstance> ExtensionStrategyHybrid::create(
     const TaskProxy &task_proxy) const {
     return make_unique<ExtensionStrategyHybridInstance>(
-        fast->create(task_proxy), precise->create(task_proxy));
+        fast->create(task_proxy), precise->create(task_proxy), combined);
 }
 
 string ExtensionStrategyHybrid::name() const {
@@ -53,6 +72,9 @@ string ExtensionStrategyHybrid::name() const {
 }
 
 void ExtensionStrategyHybrid::dump_strategy_specific_options() const {
+    if (log.is_at_least_normal()) {
+        log << "combined: " << (combined ? "true" : "false") << endl;
+    }
 }
 
 class ExtensionStrategyHybridFeature
@@ -74,6 +96,12 @@ public:
             "precise",
             "extension strategy for consistency checks and pruning",
             "extend_uncertain()");
+        add_option<bool>(
+            "combined",
+            "if true, the extension for consistency checks and pruning is the "
+            "intersection of the fast and the precise extension; otherwise it "
+            "is the precise extension alone",
+            "false");
         add_extension_strategy_options_to_feature(*this);
     }
 
@@ -82,6 +110,7 @@ public:
         return plugins::make_shared_from_arg_tuples<ExtensionStrategyHybrid>(
             opts.get<shared_ptr<ExtensionStrategy>>("fast"),
             opts.get<shared_ptr<ExtensionStrategy>>("precise"),
+            opts.get<bool>("combined"),
             get_extension_strategy_arguments_from_options(opts));
     }
 };

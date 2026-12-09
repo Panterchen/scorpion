@@ -30,10 +30,10 @@ namespace cartesian_abstractions {
 
 class ExtensionStrategyUncertaintyInstance : public ExtensionStrategyInstance {
     const AxiomsProxy axioms;
-    AxiomEvaluator axiom_evaluator;
+    // AxiomEvaluator axiom_evaluator;
     const VariablesProxy variables;
     const VariableHelper var_helper;
-    const VariableDependencies var_deps;
+    // const VariableDependencies var_deps;
 
     std::vector<FactPair> axiom_head;      // per Axiom (Head-Fact)
     std::vector<FactPair> empty_body_heads; // Axioms with empty bodys (always
@@ -73,12 +73,10 @@ private:
 
 public:
     ExtensionStrategyUncertaintyInstance(const TaskProxy &task_proxy);
-        // const AxiomsProxy &axioms,
-        // const VariablesProxy &variables);
     virtual ~ExtensionStrategyUncertaintyInstance() override = default;
     virtual CartesianSet get_extension(const CartesianSet &a) override;
     virtual int get_extension_value(const CartesianSet &a, int variable) override;
-    virtual CartesianSet get_precise_extension(const CartesianSet &a) override;
+    // virtual CartesianSet get_precise_extension(const CartesianSet &a) override;
 };
 
 /*
@@ -94,9 +92,9 @@ public:
     virtual ~ExtensionStrategyUncertainty() override = default;
     virtual std::unique_ptr<ExtensionStrategyInstance> create(
         const TaskProxy &task_proxy) const override;
-    virtual bool supports_precise_checks() const override {
-        return true;
-    }
+    // virtual bool supports_precise_checks() const override {
+    //     return true;
+    // }
 };
 }
 

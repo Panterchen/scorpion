@@ -21,10 +21,11 @@ ExtensionStrategyUncertaintyInstance::ExtensionStrategyUncertaintyInstance(
     const TaskProxy &task_proxy)
     // const AxiomsProxy &axioms, const VariablesProxy &variables)
     :   axioms(task_proxy.get_axioms()),
-        axiom_evaluator(AxiomEvaluator(task_proxy)),
+        // axiom_evaluator(AxiomEvaluator(task_proxy)),
         variables(task_proxy.get_variables()),
-        var_helper(variables),
-        var_deps(VariableDependencies(task_proxy)) {
+        var_helper(variables)
+        // var_deps(VariableDependencies(task_proxy))
+        {
     int num_vars = variables.size();
     int num_axioms = axioms.size();
     int num_facts = var_helper.num_facts();
@@ -288,50 +289,50 @@ int ExtensionStrategyUncertaintyInstance::get_extension_value(
     return fast;
 }
 
-CartesianSet ExtensionStrategyUncertaintyInstance::get_precise_extension(const CartesianSet &a) {
-    CartesianSet result = get_extension(a);
-    for (int d : var_helper.derived_vars) {
-        if (result.count(d) == 0) {
-            return result; // us extension found inconsistency
-        }
-    }
-
-    // fix concrete valuation for every variable in result
-    vector<int> vals(result.get_num_variables());
-    for (int v : var_helper.basic_vars) {
-        vals[v] = result.get_values(v)[0];
-    }
-    for (int d : var_helper.derived_vars) {
-        vals[d] = default_value[d];
-    }
-
-    axiom_evaluator.evaluate(vals);
-
-    for (int d : var_helper.derived_vars) {
-        // vector<AxiomSplitTarget> axs = var_deps.get_basic_targets(d,
-        //     (1-default_value[d]), true);
-        vector<int> sup = var_deps.get_basic_dependencies(d);
-        // for (AxiomSplitTarget ax : axs) {
-        //     sup.push_back(ax.fact.var);
-        // }
-        bool singleton = true;
-        for (int b : sup) {
-            if (a.count(b) > 1) {
-                singleton = false;
-                break;
-            }
-        }
-        if (!singleton) {
-            continue;
-        }
-        if (!result.test(d, vals[d])) {
-            result.remove_all(d);
-            return result;
-        }
-        result.set_single_value(d, vals[d]);
-    }
-    return result;
-}
+// CartesianSet ExtensionStrategyUncertaintyInstance::get_precise_extension(const CartesianSet &a) {
+//     CartesianSet result = get_extension(a);
+//     for (int d : var_helper.derived_vars) {
+//         if (result.count(d) == 0) {
+//             return result; // us extension found inconsistency
+//         }
+//     }
+//
+//     // fix concrete valuation for every variable in result
+//     vector<int> vals(result.get_num_variables());
+//     for (int v : var_helper.basic_vars) {
+//         vals[v] = result.get_values(v)[0];
+//     }
+//     for (int d : var_helper.derived_vars) {
+//         vals[d] = default_value[d];
+//     }
+//
+//     axiom_evaluator.evaluate(vals);
+//
+//     for (int d : var_helper.derived_vars) {
+//         // vector<AxiomSplitTarget> axs = var_deps.get_basic_targets(d,
+//         //     (1-default_value[d]), true);
+//         vector<int> sup = var_deps.get_basic_dependencies(d);
+//         // for (AxiomSplitTarget ax : axs) {
+//         //     sup.push_back(ax.fact.var);
+//         // }
+//         bool singleton = true;
+//         for (int b : sup) {
+//             if (a.count(b) > 1) {
+//                 singleton = false;
+//                 break;
+//             }
+//         }
+//         if (!singleton) {
+//             continue;
+//         }
+//         if (!result.test(d, vals[d])) {
+//             result.remove_all(d);
+//             return result;
+//         }
+//         result.set_single_value(d, vals[d]);
+//     }
+//     return result;
+// }
 
 // ---- Original implementation, only compiled for verification ----
 #ifdef VERIFY_EXTENSION
