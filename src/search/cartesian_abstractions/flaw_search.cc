@@ -351,7 +351,8 @@ static vector<int> get_unaffected_variables(
 
 bool FlawSearch::add_basic_dependency_splits(
     const AbstractState &abs_state, const State &s,
-    const vector<int> &derived_vars, vector<vector<Split>> &splits) const {
+    const vector<int> &derived_vars, const vector<int> &unaffected_vars,
+    vector<vector<Split>> &splits) const {
     /*
       Fallback for a deviation flaw <s, a \ c'> if s is in c.
       I_B = union of bcoi(v) over the deviating derived variables v, without
@@ -362,7 +363,8 @@ bool FlawSearch::add_basic_dependency_splits(
     vector<int> candidates;
     for (int v : derived_vars) {
         for (int bv : variable_dependencies->get_basic_dependencies(v)) {
-            if (abs_state.get_cartesian_set().count(bv) > 1) {
+            if (abs_state.get_cartesian_set().count(bv) > 1 &&
+                binary_search(unaffected_vars.begin(), unaffected_vars.end(),bv)) {
                 candidates.push_back(bv);
             }
         }
@@ -424,6 +426,10 @@ void FlawSearch::get_deviation_splits(
     */
     assert(task_properties::has_axioms(task_proxy) == !deviating_states.empty());
     const bool has_derived = !deviating_states.empty();
+
+    // TODO: if we have derived variables, use a more exact extension to check
+    // if the transition is induced, if not -> set it to be pruned and skip the
+    // deviation calculations
 
     // wanted values of derived variables for which a direct split was added
     vector<vector<int>> direct_wanted;
@@ -520,7 +526,8 @@ void FlawSearch::get_deviation_splits(
         if (outside_c) continue;
 
         assert(!deviating_derived.empty());
-        if (!add_basic_dependency_splits(abs_state, s, deviating_derived, splits)) {
+        if (!add_basic_dependency_splits(
+                abs_state, s, deviating_derived, unaffected_variables, splits)) {
             prune_transition = true;   // I_B is empty
         }
     }

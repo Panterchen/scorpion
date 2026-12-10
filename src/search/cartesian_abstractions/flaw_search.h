@@ -141,6 +141,7 @@ class FlawSearch {
     bool add_basic_dependency_splits(
         const AbstractState &abs_state, const State &s,
         const std::vector<int> &derived_vars,
+        const std::vector<int> &unaffected_vars,
         std::vector<std::vector<Split>> &splits) const;
 
     void get_deviation_splits(

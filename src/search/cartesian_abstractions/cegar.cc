@@ -367,7 +367,7 @@ void CEGAR::refinement_loop() {
                     remove them, recompute goal distances (the shortest path
                     tree may have used a removed transition), and search for
                     flaws again. Each round removes at least one transition,
-                    so this should terminate. TODO: check this
+                    so this should terminate.
                  */
                 prune_timer.resume();
                 int num_pruned = prune_stalled_transitions();
