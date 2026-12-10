@@ -36,6 +36,7 @@ class CartesianAbstractionGenerator : public AbstractionGenerator {
     const double max_time;
     const bool verify_transitions_debug;
     const bool prune_non_induced_transitions;
+    const bool direct_deviation_pruning;
     const cartesian_abstractions::TransitionRepresentation
         transition_representation;
     const cartesian_abstractions::GoalProcessing goal_processing;
@@ -68,6 +69,7 @@ public:
         int max_states, int max_transitions, double max_time,
         bool verify_transitions_debug,
         bool prune_non_induced_transitions,
+        bool direct_deviation_pruning,
         cartesian_abstractions::PickFlawedAbstractState
             pick_flawed_abstract_state,
         cartesian_abstractions::PickSplit pick_split,

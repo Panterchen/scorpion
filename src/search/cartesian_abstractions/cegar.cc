@@ -26,6 +26,7 @@ CEGAR::CEGAR(
     int max_states, int max_transitions,    
     double max_time, bool verify_transitions_debug,
     bool prune_non_induced_transitions,
+    bool direct_deviation_pruning,
     PickFlawedAbstractState pick_flawed_abstract_state,
     PickSplit pick_split, PickSplit tiebreak_split,
     int max_concrete_states_per_abstract_state, int max_state_expansions,
@@ -44,8 +45,7 @@ CEGAR::CEGAR(
               : INF),
       pick_flawed_abstract_state(pick_flawed_abstract_state),
       prune_non_induced_transitions(prune_non_induced_transitions),
-    //prune_non_induced_transitions(extension_strategy->supports_precise_checks()),
-
+      direct_deviation_pruning(direct_deviation_pruning),
       goal_processing(goal_processing),
       variable_dependencies(make_shared<const VariableDependencies>(task_proxy)),
       transition_rewirer(
@@ -82,8 +82,6 @@ CEGAR::CEGAR(
         }
     }
 
-
-
     int max_cached_spt_parents =
         (transition_representation == TransitionRepresentation::STORE)
             ? 0
@@ -92,10 +90,10 @@ CEGAR::CEGAR(
         *transition_rewirer, task_properties::get_operator_costs(task_proxy),
         max_cached_spt_parents, timer, log);
     flaw_search = make_unique<FlawSearch>(
-        task, *abstraction, *shortest_paths, rng, pick_flawed_abstract_state,
+        task, *abstraction, *shortest_paths, *transition_rewirer, rng, pick_flawed_abstract_state,
         pick_split, tiebreak_split, max_concrete_states_per_abstract_state,
         max_state_expansions, extension_strategy, regression_strategy,
-        variable_dependencies, log);
+        variable_dependencies, direct_deviation_pruning, log);
 
     if (log.is_at_least_normal()) {
         log << "Start building abstraction." << endl;
@@ -130,10 +128,13 @@ vector<int> CEGAR::get_goal_distances() const {
 int CEGAR::prune_stalled_transitions() {
     int num_pruned = 0;
     for (const StalledTransition &t : flaw_search->get_stalled_transitions()) {
-        const AbstractState &src = abstraction->get_state(t.source_id);
-        const AbstractState &dest = abstraction->get_state(t.target_id);
-        if (transition_rewirer->is_non_induced(src, t.op_id, dest) &&
-            abstraction->remove_transition(t.source_id, t.op_id, t.target_id)) {
+        bool prune = t.verified_non_induced;   // already as prunable detected
+        if (!prune && prune_non_induced_transitions) {
+            prune = transition_rewirer->is_non_induced(
+                abstraction->get_state(t.source_id), t.op_id,
+                abstraction->get_state(t.target_id));
+        }
+        if (prune && abstraction->remove_transition(t.source_id, t.op_id, t.target_id)) {
             ++num_pruned;
         }
     }
@@ -358,7 +359,7 @@ void CEGAR::refinement_loop() {
         }
 
         if (!split) {
-            if (prune_non_induced_transitions &&
+            if ((prune_non_induced_transitions || direct_deviation_pruning) &&
                 flaw_search->get_last_stop_reason() ==
                 StopReason::REFINEMENT_STALLED) {
                 /*

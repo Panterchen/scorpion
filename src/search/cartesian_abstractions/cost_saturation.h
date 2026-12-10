@@ -41,6 +41,7 @@ class CostSaturation {
     const bool use_general_costs;
     const bool verify_transitions_debug;
     const bool prune_non_induced_transitions;
+    const bool direct_deviation_pruning;
     const PickFlawedAbstractState pick_flawed_abstract_state;
     const PickSplit pick_split;
     const PickSplit tiebreak_split;
@@ -78,6 +79,7 @@ public:
         int max_states, int max_transitions, double max_time,
         bool use_general_costs, bool verify_transitions_debug,
         bool prune_non_induced_transitions,
+        bool direct_deviation_pruning,
         PickFlawedAbstractState pick_flawed_abstract_state,
         PickSplit pick_split, PickSplit tiebreak_split,
         int max_concrete_states_per_abstract_state, int max_state_expansions,

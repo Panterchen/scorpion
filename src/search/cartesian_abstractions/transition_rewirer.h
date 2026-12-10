@@ -124,6 +124,10 @@ public:
      */
     bool is_non_induced(const AbstractState &source, int op_id,
         const AbstractState &target) const;
+    bool is_non_induced(const AbstractState &source, int op_id,
+        const AbstractState &target,
+        ExtensionStrategyInstance &extension) const;
+
 };
 }
 

@@ -911,6 +911,12 @@ std::pair<bool, bool> TransitionRewirer::consistency_check(
 
 bool TransitionRewirer::is_non_induced(
     const AbstractState &source, int op_id, const AbstractState &target) const {
+    return is_non_induced(source, op_id, target, *pruning_extension_strategy_instance);
+}
+
+bool TransitionRewirer::is_non_induced(
+    const AbstractState &source, int op_id, const AbstractState &target,
+    ExtensionStrategyInstance &extension) const {
     /*
         For tasks with axioms, there can be non-induced transitions resulting
         from an imprecise overapproximation on the derived variables.
@@ -921,14 +927,13 @@ bool TransitionRewirer::is_non_induced(
         Both tests are overapproximations, failing one proves that no state
         induces the transition
      */
-    //TODO: use a separate extension_strategy = pruning_extension_instance here
     if (!task_has_axioms) {
         return false;
     }
 
     // CartesianSet ext_src = extension_strategy_instance->get_precise_extension(
     //     source.get_cartesian_set());
-    CartesianSet ext_src = pruning_extension_strategy_instance->get_precise_extension(
+    CartesianSet ext_src = extension.get_precise_extension(
     source.get_cartesian_set());
     for (const FactPair &pre : preconditions_by_operator[op_id]) {
         if (vars[pre.var].is_derived() && !ext_src.test(pre.var, pre.value)) {
@@ -940,7 +945,7 @@ bool TransitionRewirer::is_non_induced(
     // updated = intersect_cartesian_sets_on_basics(updated, target.get_cartesian_set());
     intersect_on_basics_inplace(updated, target.get_cartesian_set());
     // CartesianSet ext_post = extension_strategy_instance->get_precise_extension(updated);
-    CartesianSet ext_post = pruning_extension_strategy_instance->get_precise_extension(updated);
+    CartesianSet ext_post = extension.get_precise_extension(updated);
     for (VariableProxy var : vars) {
         if (var.is_derived() &&
             !ext_post.intersects(target.get_cartesian_set(), var.get_id())) {
@@ -949,6 +954,8 @@ bool TransitionRewirer::is_non_induced(
     }
     return false;
 }
+
+
 
 bool TransitionRewirer::explicit_transition_check(
     const AbstractState &source, const AbstractState &target,

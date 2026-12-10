@@ -44,6 +44,8 @@ class CEGAR {
     const int max_stored_transitions;
     const PickFlawedAbstractState pick_flawed_abstract_state;
     const bool prune_non_induced_transitions; // true for hybrid extension
+    //const bool direct_deviation_pruning;
+    bool direct_deviation_pruning;
     const GoalProcessing goal_processing;
     const std::shared_ptr<const VariableDependencies> variable_dependencies;
     const std::shared_ptr<TransitionRewirer> transition_rewirer;
@@ -95,6 +97,7 @@ public:
         int max_transitions, double max_time,
         bool verify_transitions_debug,
         bool prune_non_induced_transitions,
+        bool direct_deviation_pruning,
         PickFlawedAbstractState pick_flawed_abstract_state,
         PickSplit pick_split, PickSplit tiebreak_split,
         int max_concrete_states_per_abstract_state, int max_state_expansions,

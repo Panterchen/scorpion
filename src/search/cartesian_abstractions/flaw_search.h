@@ -67,6 +67,7 @@ struct StalledTransition {
     int source_id;
     int op_id;
     int target_id;
+    bool verified_non_induced = false;
 };
 
 struct DeviatingState {
@@ -80,12 +81,15 @@ class FlawSearch {
     const std::vector<int> domain_sizes;
     const Abstraction &abstraction;
     const ShortestPaths &shortest_paths;
+    const TransitionRewirer &transition_rewirer;
     const SplitSelector split_selector;
     utils::RandomNumberGenerator &rng;
     const PickFlawedAbstractState pick_flawed_abstract_state;
     const std::shared_ptr<ExtensionStrategy> extension_strategy;
     const std::unique_ptr<RegressionStrategyInstance> regression_strategy_instance;
     const std::shared_ptr<const VariableDependencies> variable_dependencies;
+    const bool direct_deviation_pruning;
+    std::unique_ptr<ExtensionStrategyInstance> deviation_verification_extension_instance;
     const int max_concrete_states_per_abstract_state;
     const int max_state_expansions;
     mutable utils::LogProxy log;
@@ -138,6 +142,9 @@ class FlawSearch {
     //     int var, int bad_value, int count,
     //     std::vector<std::vector<Split>> &splits) const;
 
+    bool is_deviation_non_induced(const AbstractState &source, int op_id,
+        const AbstractState &target) const;
+
     bool add_basic_dependency_splits(
         const AbstractState &abs_state, const State &s,
         const std::vector<int> &derived_vars,
@@ -174,6 +181,7 @@ public:
     FlawSearch(
         const std::shared_ptr<AbstractTask> &task,
         const Abstraction &abstraction, const ShortestPaths &shortest_paths,
+        const TransitionRewirer &transition_rewirer,
         utils::RandomNumberGenerator &rng,
         PickFlawedAbstractState pick_flawed_abstract_state,
         PickSplit pick_split, PickSplit tiebreak_split,
@@ -181,6 +189,7 @@ public:
         const std::shared_ptr<ExtensionStrategy> &extension_strategy,
         const std::shared_ptr<RegressionStrategy> &regression_strategy,
         const std::shared_ptr<const VariableDependencies> &variable_dependencies,
+        bool direct_deviation_pruning,
         const utils::LogProxy &log);
 
     std::unique_ptr<Split> get_split(const utils::CountdownTimer &cegar_timer);

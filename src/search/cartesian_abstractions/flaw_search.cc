@@ -3,6 +3,9 @@
 #include "abstract_state.h"
 #include "abstraction.h"
 #include "extension_strategy.h"
+#include "extension_strategy_coi.h"
+#include "extension_strategy_hybrid.h"
+#include "extension_strategy_uncertainty.h"
 #include "flaw.h"
 #include "regression_strategy.h"
 #include "shortest_paths.h"
@@ -20,8 +23,8 @@
 #include "../utils/memory.h"
 #include "../utils/rng.h"
 
-#include <bits/locale_facets_nonio.h>
 #include <algorithm>
+#include <bits/locale_facets_nonio.h>
 
 using namespace std;
 
@@ -349,6 +352,13 @@ static vector<int> get_unaffected_variables(
 //     if (log.is_at_least_debug()) log << "split successful ? " << found_split << endl;
 // }
 
+bool FlawSearch::is_deviation_non_induced(
+    const AbstractState &source, int op_id, const AbstractState &target) const {
+    assert(deviation_verification_extension_instance);
+    return transition_rewirer.is_non_induced(source, op_id, target,
+        *deviation_verification_extension_instance);
+}
+
 bool FlawSearch::add_basic_dependency_splits(
     const AbstractState &abs_state, const State &s,
     const vector<int> &derived_vars, const vector<int> &unaffected_vars,
@@ -426,10 +436,6 @@ void FlawSearch::get_deviation_splits(
     */
     assert(task_properties::has_axioms(task_proxy) == !deviating_states.empty());
     const bool has_derived = !deviating_states.empty();
-
-    // TODO: if we have derived variables, use a more exact extension to check
-    // if the transition is induced, if not -> set it to be pruned and skip the
-    // deviation calculations
 
     // wanted values of derived variables for which a direct split was added
     vector<vector<int>> direct_wanted;
@@ -763,9 +769,36 @@ unique_ptr<Split> FlawSearch::create_split(
                 log << "Abstract target state : " << abstraction.get_state(target).get_cartesian_set() << endl;
 
             }
+            // optional: for tasks with axioms, check if transition is induced before attempting to find a split
+            if (direct_deviation_pruning && has_derived &&
+                is_deviation_non_induced(abstract_state, op_id, abstraction.get_state(target))) {
+                // Transition is provably non-induced: no split necessary
+                prunable_transitions.push_back({abstract_state_id, op_id, target, true});
+                continue;
+            }
+
+
             // only relevant for composed regression option... not currently used
             regression_strategy_instance->prepare(
                 abstraction.get_state(target).get_cartesian_set(), op_id);
+            // if we have an empty regression approximation and derived variables, we can prune the transition directly
+            if (has_derived) {
+                bool prune = false;
+                for (VariableProxy var : task_proxy.get_variables()) {
+                    if (!var.is_derived()) {
+                        vector<int> regr_var = regression_strategy_instance
+                        ->get_regression_values(abstraction.get_state(target).get_cartesian_set(), var.get_id(), op_id);
+                        if (regr_var.empty()) {
+                            prunable_transitions.push_back({abstract_state_id, op_id, target, true});
+                            prune = true;
+                            break;
+                        }
+                    }
+                }
+                if (prune) {
+                    continue;
+                }
+            }
 
             static const vector<DeviatingState> no_states;
             auto states_it = deviating_states_by_target.find(target);
@@ -1093,13 +1126,15 @@ unique_ptr<Split> FlawSearch::get_min_h_batch_split(
 
 FlawSearch::FlawSearch(
     const shared_ptr<AbstractTask> &task, const Abstraction &abstraction,
-    const ShortestPaths &shortest_paths, utils::RandomNumberGenerator &rng,
+    const ShortestPaths &shortest_paths, const TransitionRewirer &transition_rewirer,
+    utils::RandomNumberGenerator &rng,
     PickFlawedAbstractState pick_flawed_abstract_state, PickSplit pick_split,
     PickSplit tiebreak_split, int max_concrete_states_per_abstract_state,
     int max_state_expansions,
     const shared_ptr<ExtensionStrategy> &extension_strategy,
     const shared_ptr<RegressionStrategy> &regression_strategy,
     const shared_ptr<const VariableDependencies> &variable_dependencies,
+    bool direct_deviation_pruning,
     const utils::LogProxy &log)
     : task_proxy(*task),
       retry_on_stall(task_properties::has_axioms(task_proxy) &&
@@ -1107,12 +1142,19 @@ FlawSearch::FlawSearch(
       domain_sizes(get_domain_sizes(task_proxy)),
       abstraction(abstraction),
       shortest_paths(shortest_paths),
+      transition_rewirer(transition_rewirer),
       split_selector(task, pick_split, tiebreak_split, log.is_at_least_debug()),
       rng(rng),
       pick_flawed_abstract_state(pick_flawed_abstract_state),
       regression_strategy_instance(regression_strategy->create(task_proxy,
           extension_strategy)),
       variable_dependencies(variable_dependencies),
+      direct_deviation_pruning(direct_deviation_pruning),
+      deviation_verification_extension_instance(direct_deviation_pruning && task_properties::has_axioms(task_proxy)
+          ? make_unique<ExtensionStrategyHybridInstance>(
+              make_unique<ExtensionStrategyUncertaintyInstance>(task_proxy),
+              make_unique<ExtensionStrategyCoiInstance>(task_proxy),
+              true) : nullptr),
       max_concrete_states_per_abstract_state(
           max_concrete_states_per_abstract_state),
       max_state_expansions(max_state_expansions),
