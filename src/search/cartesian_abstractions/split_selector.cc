@@ -53,10 +53,11 @@ bool Split::combine_with(Split &&other) {
 
 SplitSelector::SplitSelector(
     const shared_ptr<AbstractTask> &task, PickSplit pick,
-    PickSplit tiebreak_pick, bool debug)
+    PickSplit tiebreak_pick, bool debug, bool prefer_basic_vars)
     : task(task),
       task_proxy(*task),
       debug(debug),
+      prefer_basic_vars(prefer_basic_vars && !task_proxy.get_axioms().empty()),
       first_pick(pick),
       tiebreak_pick(tiebreak_pick) {
     if (first_pick == PickSplit::MIN_HADD ||
@@ -277,9 +278,33 @@ Split SplitSelector::select_from_best_splits(
     return move(*selected_split);
 }
 
+void SplitSelector::remove_derived_splits_if_basic_available(
+    vector<vector<Split>> &splits) const {
+    VariablesProxy variables = task_proxy.get_variables();
+    bool has_basic_split = false;
+    for (size_t var = 0; var < splits.size(); ++var) {
+        if (!splits[var].empty() && !variables[var].is_derived()) {
+            has_basic_split = true;
+            break;
+        }
+    }
+    if (!has_basic_split) {
+        return;
+    }
+    for (size_t var = 0; var < splits.size(); ++var) {
+        if (variables[var].is_derived()) {
+            splits[var].clear();
+        }
+    }
+}
+
 Split SplitSelector::pick_split(
     const AbstractState &abstract_state, vector<vector<Split>> &&splits,
     utils::RandomNumberGenerator &rng) const {
+    if (prefer_basic_vars) {
+        remove_derived_splits_if_basic_available(splits);
+    }
+
     if (first_pick == PickSplit::RANDOM) {
         vector<int> vars_with_splits;
         for (size_t var = 0; var < splits.size(); ++var) {

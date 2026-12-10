@@ -86,6 +86,8 @@ class SplitSelector {
     const std::shared_ptr<AbstractTask> task;
     const TaskProxy task_proxy;
     const bool debug;
+    const bool prefer_basic_vars; // only relevant / true if the task has axioms
+
     std::unique_ptr<additive_heuristic::AdditiveHeuristic> additive_heuristic;
 
     const PickSplit first_pick;
@@ -108,11 +110,14 @@ class SplitSelector {
     std::vector<Split> reduce_to_best_splits(
         const AbstractState &abstract_state,
         std::vector<std::vector<Split>> &&splits) const;
+    void remove_derived_splits_if_basic_available(
+        std::vector<std::vector<Split>> &splits) const;
 
 public:
     SplitSelector(
         const std::shared_ptr<AbstractTask> &task, PickSplit pick,
-        PickSplit tiebreak_pick, bool debug);
+        PickSplit tiebreak_pick, bool debug,
+        bool prefer_basic_vars = true);
     ~SplitSelector();
 
     Split pick_split(
