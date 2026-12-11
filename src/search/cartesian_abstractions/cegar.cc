@@ -130,9 +130,10 @@ int CEGAR::prune_stalled_transitions() {
     for (const StalledTransition &t : flaw_search->get_stalled_transitions()) {
         bool prune = t.verified_non_induced;   // already as prunable detected
         if (!prune && prune_non_induced_transitions) {
-            prune = transition_rewirer->is_non_induced(
+            assert(transition_rewirer->is_non_induced(
                 abstraction->get_state(t.source_id), t.op_id,
-                abstraction->get_state(t.target_id));
+                abstraction->get_state(t.target_id)));
+            prune = true;
         }
         if (prune && abstraction->remove_transition(t.source_id, t.op_id, t.target_id)) {
             ++num_pruned;

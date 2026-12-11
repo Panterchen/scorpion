@@ -365,26 +365,42 @@ bool FlawSearch::add_basic_dependency_splits(
     vector<vector<Split>> &splits) const {
     /*
       Fallback for a deviation flaw <s, a \ c'> if s is in c.
-      I_B = union of bcoi(v) over the deviating derived variables v, without
-      the variables fixed in a (|a[bv]| = 1). For each bv in I_B we split a
-      into {s[bv]} (the child c' containing s) and a[bv] \ {s[bv]}.
-      Returns false if I_B is empty.
+      For each deviating derived variable v, collect the set I_B(v) of bv
+      in bcoi(v) where bv is not fixed in a (i.e. where |a[bv]| > 1).
+      If I_B(v) is empty for one v, the transition is non-induced and we can
+      prune instead of splitting.
+      Else we select v with min(|I_B(v)|) and collect the splits such that a is
+      split into {s[bv]} (the child c' containing s) and a[bv] \ {s[bv]}.
     */
-    vector<int> candidates;
+    vector<vector<int>> cand_per_der_var;
+    cand_per_der_var.resize(derived_vars.size());
+    int best_dv = -1; // der_var with smallest candidate list
     for (int v : derived_vars) {
+        vector<int> candidates;
         for (int bv : variable_dependencies->get_basic_dependencies(v)) {
             if (abs_state.get_cartesian_set().count(bv) > 1 &&
                 binary_search(unaffected_vars.begin(), unaffected_vars.end(),bv)) {
                 candidates.push_back(bv);
             }
         }
+        if (candidates.empty()) {
+            // dependies fixed for one deviating var -> transition
+            // is non induced and can be pruned.
+            return false;
+        }
+        if (candidates.size() < cand_per_der_var[best_dv].size()) {
+            best_dv = v;
+        }
+        cand_per_der_var[v] = candidates;
     }
-    sort(candidates.begin(), candidates.end());
-    candidates.erase(unique(candidates.begin(), candidates.end()), candidates.end());
-    if (candidates.empty()) {
-        return false;
-    }
-    for (int bv : candidates) {
+
+    // sort(candidates.begin(), candidates.end());
+    // candidates.erase(unique(candidates.begin(), candidates.end()), candidates.end());
+    // if (candidates.empty()) {
+    //     return false;
+    // }
+
+    for (int bv : cand_per_der_var[best_dv]) {
         int value = s[bv].get_value();
         assert(abs_state.contains(bv, value));
         vector<int> wanted;
