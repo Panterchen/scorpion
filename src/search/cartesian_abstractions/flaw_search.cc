@@ -363,6 +363,7 @@ bool FlawSearch::add_basic_dependency_splits(
     const AbstractState &abs_state, const State &s,
     const vector<int> &derived_vars, const vector<int> &unaffected_vars,
     vector<vector<Split>> &splits) const {
+    assert(is_sorted(unaffected_vars.begin(), unaffected_vars.end()));
     /*
       Fallback for a deviation flaw <s, a \ c'> if s is in c.
       For each deviating derived variable v, collect the set I_B(v) of bv
@@ -372,9 +373,8 @@ bool FlawSearch::add_basic_dependency_splits(
       Else we select v with min(|I_B(v)|) and collect the splits such that a is
       split into {s[bv]} (the child c' containing s) and a[bv] \ {s[bv]}.
     */
-    vector<vector<int>> cand_per_der_var;
-    cand_per_der_var.resize(derived_vars.size());
-    int best_dv = -1; // der_var with smallest candidate list
+    vector<int> best_candidates;
+    bool has_best = false;
     for (int v : derived_vars) {
         vector<int> candidates;
         for (int bv : variable_dependencies->get_basic_dependencies(v)) {
@@ -383,15 +383,17 @@ bool FlawSearch::add_basic_dependency_splits(
                 candidates.push_back(bv);
             }
         }
+        sort(candidates.begin(), candidates.end());
+        candidates.erase(unique(candidates.begin(), candidates.end()), candidates.end());
         if (candidates.empty()) {
             // dependies fixed for one deviating var -> transition
             // is non induced and can be pruned.
             return false;
         }
-        if (candidates.size() < cand_per_der_var[best_dv].size()) {
-            best_dv = v;
+        if (!has_best || candidates.size() < best_candidates.size()) {
+            best_candidates = move(candidates);
+            has_best = true;
         }
-        cand_per_der_var[v] = candidates;
     }
 
     // sort(candidates.begin(), candidates.end());
@@ -400,7 +402,7 @@ bool FlawSearch::add_basic_dependency_splits(
     //     return false;
     // }
 
-    for (int bv : cand_per_der_var[best_dv]) {
+    for (int bv : best_candidates) {
         int value = s[bv].get_value();
         assert(abs_state.contains(bv, value));
         vector<int> wanted;
