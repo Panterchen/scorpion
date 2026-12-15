@@ -167,7 +167,6 @@ void VariableDependencies::resolve_basic_targets(
     int domain_size = static_cast<int>(rules[var_id].size()); // use variable domain size from initailisation
     for (int other_value = 0; other_value < domain_size; ++other_value) {
         if (other_value != value) {
-            // TODO: double check if this actually does what its supposed to...
             resolve_basic_targets(var_id, other_value, !force, result, visited);
         }
     }

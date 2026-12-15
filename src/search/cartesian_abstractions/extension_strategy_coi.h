@@ -26,7 +26,14 @@ class ExtensionStrategyCoiInstance : public ExtensionStrategyInstance {
     const VariablesProxy variables;
     const VariableHelper var_helper;
     const VariableDependencies var_deps;
-    std::vector<int> default_value;        // per var: only for derived, else -1
+    std::vector<int> vals;                  // Scratch-Buffer
+    std::vector<char> is_single;            // Scratch: is bv singleton?
+    std::vector<int> eligible;              // Scratch: computable dvs
+    std::vector<int> constant_derived;    // d with empty basic dependencies
+    std::vector<int> constant_value;      // per var, only for const_derived
+    std::vector<int> dependent_derived;   // remaining derived vars
+    std::vector<int> relevant_basic;        // bv relevant for dependent_derived
+
 public:
     explicit ExtensionStrategyCoiInstance(const TaskProxy &task_proxy);
     virtual ~ExtensionStrategyCoiInstance() override = default;

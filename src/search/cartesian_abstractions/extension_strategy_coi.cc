@@ -11,49 +11,95 @@ namespace cartesian_abstractions {
 
 ExtensionStrategyCoiInstance::ExtensionStrategyCoiInstance(
     const TaskProxy &task_proxy)
-    : axiom_evaluator(AxiomEvaluator(task_proxy)),
+    : axiom_evaluator(task_proxy),
       variables(task_proxy.get_variables()),
       var_helper(variables),
-      var_deps(VariableDependencies(task_proxy)) {
-    default_value.assign(variables.size(), -1);
-    for (int v : var_helper.derived_vars) {
-        default_value[v] = variables[v].get_default_axiom_value();
-    }
-}
-
-CartesianSet ExtensionStrategyCoiInstance::get_extension(
-    const CartesianSet &a) {
-    CartesianSet result = a;
-
-    // fix concrete valuation for every variable in result
-    vector<int> vals(result.get_num_variables());
-    for (int v : var_helper.basic_vars) {
-        vals[v] = result.get_values(v)[0];
-    }
-    for (int d : var_helper.derived_vars) {
-        vals[d] = default_value[d];
-    }
+      var_deps(VariableDependencies(task_proxy)),
+      vals(variables.size(), 0),
+      is_single(variables.size(), 0),
+      constant_value(variables.size(), -1) {
 
     axiom_evaluator.evaluate(vals);
 
     for (int d : var_helper.derived_vars) {
-        vector<int> sup = var_deps.get_basic_dependencies(d);
-        bool singleton = true;
+        const vector<int> &sup = var_deps.get_basic_dependencies(d);
+        if (sup.empty()) {
+            constant_derived.push_back(d);
+            constant_value[d] = vals[d];
+        } else {
+            dependent_derived.push_back(d);
+            relevant_basic.insert(relevant_basic.end(), sup.begin(), sup.end());
+        }
+    }
+
+    sort(relevant_basic.begin(), relevant_basic.end());
+    relevant_basic.erase(
+        unique(relevant_basic.begin(), relevant_basic.end()),
+        relevant_basic.end());
+    eligible.reserve(dependent_derived.size());
+}
+
+CartesianSet ExtensionStrategyCoiInstance::get_extension(const CartesianSet &a) {
+    if (var_helper.derived_vars.empty()) {
+        return a;
+    }
+
+    for (int b : relevant_basic) {
+        is_single[b] = (a.count(b) == 1);
+    }
+    //
+    // for (int v : var_helper.basic_vars) {
+    //     is_single[v] = (a.count(v) == 1);
+    //     vals[v] = a.get_values(v)[0];  // Wert für Nicht-Singletons ist beliebig
+    // }
+
+    eligible.clear();
+    for (int d : var_helper.derived_vars) {
+        const vector<int> &sup = var_deps.get_basic_dependencies(d);
+        bool ok = true;
         for (int b : sup) {
-            if (a.count(b) > 1) {
-                singleton = false;
-                break;
-            }
+            if (!is_single[b]) { ok = false; break; }
         }
-        if (!singleton) {
-            continue;
+        if (ok) eligible.push_back(d);
+    }
+
+    bool constants_to_fix = false;
+    for (int d : constant_derived) {
+        if (a.count(d) != 1 || a.test(d, constant_value[d])) {
+            constants_to_fix = true;
+            break;
         }
-        if (!result.test(d, vals[d])) {
+    }
+
+    if (eligible.empty() && !constants_to_fix) return a;
+
+    //axiom_evaluator.evaluate(vals);  // setzt Derived-Defaults selbst
+
+    CartesianSet result = a;
+    for (int d : constant_derived) {
+        if (!result.test(d, constant_value[d])) {
             result.remove_all(d);
             return result;
         }
-        result.set_single_value(d, vals[d]);
+        result.set_single_value(d, constant_value[d]);
     }
+
+    if (!eligible.empty()) {
+        for (int b : relevant_basic) {
+            if (is_single[b]) {
+                vals[b] = a.get_values(b)[0];
+            }
+        }
+        axiom_evaluator.evaluate(vals);
+        for (int d : eligible) {
+            if (!result.test(d, vals[d])) {
+                result.remove_all(d);
+                return result;
+            }
+            result.set_single_value(d, vals[d]);
+        }
+    }
+
     return result;
 }
 
